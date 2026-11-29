@@ -214,6 +214,24 @@ func safePath(name string) (string, error) {
 	if clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return "", errors.New("path escapes workspace")
 	}
+
+	// Lexical traversal checks do not stop an existing symlink inside the
+	// workspace from redirecting reads or writes outside it. Reject every
+	// existing symlink component, including the final file when it exists.
+	current := ""
+	for _, component := range strings.Split(clean, string(filepath.Separator)) {
+		current = filepath.Join(current, component)
+		info, err := os.Lstat(current)
+		if errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if err != nil {
+			return "", fmt.Errorf("inspect workspace path: %w", err)
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("path traverses symlink %q", current)
+		}
+	}
 	return clean, nil
 }
 

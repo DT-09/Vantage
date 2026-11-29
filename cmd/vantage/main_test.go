@@ -82,3 +82,54 @@ func TestLoadWorkflowRequiresVerifyDependencyAndDigest(t *testing.T) {
 		t.Fatalf("expected verify dependency error, got %v", err)
 	}
 }
+
+func TestSafePathRejectsSymlinkedDirectory(t *testing.T) {
+	workspace := t.TempDir()
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(workspace, "linked")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	old, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(workspace); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(old); err != nil {
+			t.Errorf("restore working directory: %v", err)
+		}
+	})
+
+	if _, err := safePath(filepath.Join("linked", "outside.txt")); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("expected symlink traversal to be rejected, got %v", err)
+	}
+}
+
+func TestSafePathRejectsSymlinkedFinalFile(t *testing.T) {
+	workspace := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	if err := os.WriteFile(outside, []byte("do not overwrite"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(workspace, "linked.txt")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	old, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(workspace); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(old); err != nil {
+			t.Errorf("restore working directory: %v", err)
+		}
+	})
+
+	if _, err := safePath("linked.txt"); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("expected final symlink to be rejected, got %v", err)
+	}
+}
