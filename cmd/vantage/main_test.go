@@ -83,7 +83,6 @@ func TestLoadWorkflowRequiresVerifyDependencyAndDigest(t *testing.T) {
 	}
 }
 
-
 func TestSafePathRejectsSymlinkedDirectory(t *testing.T) {
 	workspace := t.TempDir()
 	outside := t.TempDir()
