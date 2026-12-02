@@ -82,3 +82,28 @@ func TestLoadWorkflowRequiresVerifyDependencyAndDigest(t *testing.T) {
 		t.Fatalf("expected verify dependency error, got %v", err)
 	}
 }
+ 
+func TestLoadWorkflowRejectsSymlinkPath(t *testing.T) {
+	workspace := t.TempDir()
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(workspace, "escape")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	previous, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(workspace); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(previous); err != nil {
+			t.Errorf("restore working directory: %v", err)
+		}
+	})
+
+	path := writeWorkflow(t, `{"name":"sample","tasks":[{"id":"one","kind":"write","input":{"path":"escape/outside.txt","content":"no"}}]}`)
+	if _, _, err := loadWorkflow(path); err == nil || !strings.Contains(err.Error(), "symbolic link") {
+		t.Fatalf("expected symlink-path error, got %v", err)
+	}
+}
