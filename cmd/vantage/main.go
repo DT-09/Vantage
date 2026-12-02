@@ -214,7 +214,37 @@ func safePath(name string) (string, error) {
 	if clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return "", errors.New("path escapes workspace")
 	}
+	if err := rejectSymlinkComponents(clean); err != nil {
+		return "", err
+	}
 	return clean, nil
+}
+
+// rejectSymlinkComponents prevents workflow paths from escaping through
+// symlinks that already exist when the path is validated. The check is
+// repeated by handlers immediately before I/O; it is not a substitute for
+// OS-level descriptor-relative sandboxing against a hostile concurrent
+// process.
+func rejectSymlinkComponents(clean string) error {
+	parts := strings.Split(clean, string(filepath.Separator))
+	current := "."
+	for i, part := range parts {
+		current = filepath.Join(current, part)
+		info, err := os.Lstat(current)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("inspect path component %q: %w", current, err)
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("path traverses symbolic link %q", current)
+		}
+		if i < len(parts)-1 && !info.IsDir() {
+			return fmt.Errorf("path component %q is not a directory", current)
+		}
+	}
+	return nil
 }
 
 func writeHandler(ctx context.Context, task plan.Task, _ map[string]engine.Result) (engine.Result, error) {
