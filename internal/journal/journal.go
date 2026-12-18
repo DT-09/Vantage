@@ -33,6 +33,34 @@ type Journal struct {
 	failed   error
 }
 
+var allowedStates = map[string]bool{
+	"run.started": true, "run.succeeded": true, "run.failed": true,
+	"task.started": true, "task.succeeded": true, "task.failed": true,
+}
+
+func validateEvent(e Event) error {
+	if e.Sequence == 0 {
+		return fmt.Errorf("event sequence must be positive")
+	}
+	if e.RunID == "" {
+		return fmt.Errorf("event run_id is required")
+	}
+	if !allowedStates[e.State] {
+		return fmt.Errorf("unsupported event state %q", e.State)
+	}
+	isTaskEvent := len(e.State) >= 5 && e.State[:5] == "task."
+	if isTaskEvent && e.TaskID == "" {
+		return fmt.Errorf("task_id is required for state %q", e.State)
+	}
+	if !isTaskEvent && e.TaskID != "" {
+		return fmt.Errorf("task_id is not allowed for state %q", e.State)
+	}
+	if e.At.IsZero() {
+		return fmt.Errorf("event timestamp is required")
+	}
+	return nil
+}
+
 func Open(path string) (*Journal, []Event, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, nil, err
@@ -75,6 +103,9 @@ func readAll(f *os.File) ([]Event, error) {
 		if err := json.Unmarshal(s.Bytes(), &r); err != nil {
 			return nil, fmt.Errorf("journal corrupt at record %d: %w", expected, err)
 		}
+		if err := validateEvent(r.Event); err != nil {
+			return nil, fmt.Errorf("journal invalid at record %d: %w", expected, err)
+		}
 		sum, err := checksum(r.Event)
 		if err != nil {
 			return nil, err
@@ -103,6 +134,9 @@ func (j *Journal) Append(e Event) error {
 	e.Sequence = j.sequence + 1
 	if e.At.IsZero() {
 		e.At = time.Now().UTC()
+	}
+	if err := validateEvent(e); err != nil {
+		return err
 	}
 	sum, err := checksum(e)
 	if err != nil {
