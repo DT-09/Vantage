@@ -82,7 +82,7 @@ func TestLoadWorkflowRequiresVerifyDependencyAndDigest(t *testing.T) {
 		t.Fatalf("expected verify dependency error, got %v", err)
 	}
 }
- 
+
 func TestLoadWorkflowRejectsSymlinkPath(t *testing.T) {
 	workspace := t.TempDir()
 	outside := t.TempDir()
