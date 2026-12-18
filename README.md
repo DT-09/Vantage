@@ -13,9 +13,9 @@ VANTAGE turns a declarative task graph into a bounded concurrent run, records li
 - Preflight validation of task kinds, required inputs, allowed input keys, paths, and verification dependencies.
 - Deterministic plan inspection without executing tasks.
 - Cooperative context cancellation.
-- Append-only JSONL journal with monotonic sequence numbers, SHA-256 record checksums, fsync, and fail-closed recovery.
+- Append-only JSONL journal with monotonic sequence numbers, a fixed event vocabulary, required-field validation, SHA-256 record checksums, fsync, and fail-closed recovery.
 - CLI handlers for writing a workspace file, hashing it, and verifying a dependency result.
-- Unit tests for planner ordering, invalid graphs, journal recovery, corruption detection, task validation, and engine dependency handling.
+- Tests for planner ordering, invalid graphs, journal recovery, corruption and event-schema rejection, task validation, and engine dependency handling.
 
 ## Requirements
 
@@ -23,9 +23,12 @@ Go 1.23+.
 
 ## Build and test
 
-    go test ./...
+    gofmt -w ./cmd ./internal
+    go test -race ./...
     go vet ./...
-    go build -trimpath -o bin/vantage ./cmd/vantage
+    go build ./...
+
+GitHub Actions runs formatting checks, vet, race-enabled tests, and a full package build on pushes and pull requests.
 
 ## CLI
 
@@ -65,14 +68,16 @@ Paths must be relative and cannot lexically escape the process working directory
 
 ## Architecture
 
-- internal/plan: validates and deterministically layers the dependency DAG.
-- internal/engine: schedules ready tasks and coordinates handlers.
-- internal/journal: serializes and verifies durable event records.
-- cmd/vantage: CLI, strict workflow loading, preflight validation, and built-in handlers.
+- `internal/plan`: validates and deterministically layers the dependency DAG.
+- `internal/engine`: schedules ready tasks and coordinates handlers.
+- `internal/journal`: validates, serializes, and verifies durable event records.
+- `cmd/vantage`: CLI, strict workflow loading, preflight validation, and built-in handlers.
 
 ## Guarantees and limits
 
-VANTAGE currently guarantees deterministic planning, bounded task concurrency, ordered journal sequence assignment, and integrity checking of complete journal records. Workflow validation rejects unknown JSON fields, trailing JSON values, invalid dependency graphs, unsupported task kinds, malformed built-in inputs, and lexically unsafe paths before execution.
+VANTAGE currently guarantees deterministic planning, bounded task concurrency, ordered journal sequence assignment, and integrity checking of complete journal records. The journal rejects unknown event states, missing run identifiers, missing task identifiers on task events, and task identifiers on run-level events.
+
+Workflow validation rejects unknown JSON fields, trailing JSON values, invalid dependency graphs, unsupported task kinds, malformed built-in inputs, and lexically unsafe paths before execution.
 
 It does not yet guarantee exactly-once task effects, automatic replay of unfinished tasks, distributed execution, multi-process journal locking, or transactional rollback. A handler may complete its side effect before a process crash; handlers that need safe retries must be idempotent. Workspace paths are checked lexically; symlink-safe confinement is not yet guaranteed.
 
