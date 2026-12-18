@@ -1,5 +1,7 @@
 # VANTAGE
 
+[![Go CI](https://github.com/DT-09/Vantage/actions/workflows/ci.yml/badge.svg)](https://github.com/DT-09/Vantage/actions/workflows/ci.yml)
+
 A deterministic, fault-aware workflow execution engine written in Go.
 
 VANTAGE turns a declarative task graph into a bounded concurrent run, records lifecycle transitions in a durable append-only journal, and emits a machine-readable execution report.
@@ -23,7 +25,7 @@ Go 1.23+.
 
 ## Build and test
 
-    gofmt -w ./cmd ./internal
+    find . -name '*.go' -not -path './.git/*' -print0 | xargs -0 gofmt -w
     go test -race ./...
     go vet ./...
     go build ./...
