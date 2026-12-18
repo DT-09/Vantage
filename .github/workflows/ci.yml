@@ -22,7 +22,7 @@ jobs:
           cache: true
       - name: Format check
         run: |
-          files="$(gofmt -l .)"
+          files="$(git ls-files '*.go' | xargs -r gofmt -l)"
           if [ -n "$files" ]; then
             printf 'Files need gofmt:\n%s\n' "$files"
             exit 1
