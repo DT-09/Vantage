@@ -11,7 +11,7 @@ jobs:
   verify:
     name: Format, vet, race-test and build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -19,7 +19,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
       - name: Format check
         run: |
           files="$(git ls-files '*.go' | xargs -r gofmt -l)"
