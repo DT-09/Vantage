@@ -2,29 +2,34 @@ name: Go CI
 
 on:
   push:
-    branches: [main]
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
-  test:
+  verify:
+    name: Format, vet, race-test and build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.23.x'
+          go-version-file: go.mod
           cache: true
       - name: Format check
-        run: test -z "$(gofmt -l ./cmd ./internal)"
+        run: |
+          files="$(gofmt -l .)"
+          if [ -n "$files" ]; then
+            printf 'Files need gofmt:\n%s\n' "$files"
+            exit 1
+          fi
       - name: Vet
         run: go vet ./...
-      - name: Unit tests
+      - name: Race-enabled tests
         run: go test -race -count=1 ./...
-      - name: Build
-        run: go build -trimpath ./cmd/vantage
+      - name: Build all packages
+        run: go build ./...
