@@ -81,7 +81,7 @@ VANTAGE currently guarantees deterministic planning, bounded task concurrency, o
 
 Workflow validation rejects unknown JSON fields, trailing JSON values, invalid dependency graphs, unsupported task kinds, malformed built-in inputs, and lexically unsafe paths before execution.
 
-It does not yet guarantee exactly-once task effects, automatic replay of unfinished tasks, distributed execution, multi-process journal locking, or transactional rollback. A handler may complete its side effect before a process crash; handlers that need safe retries must be idempotent. Workspace paths are checked lexically; symlink-safe confinement is not yet guaranteed.
+It does not yet guarantee exactly-once task effects, automatic replay of unfinished tasks, distributed execution, multi-process journal locking, or transactional rollback. A handler may complete its side effect before a process crash; handlers that need safe retries must be idempotent. Workspace paths are checked lexically; symlink-safe confinement is not yet guaranteed. Journal SHA-256 checksums detect accidental record corruption; they are not keyed MACs or signatures and do not prevent an attacker with write access from rewriting records and recomputing checksums. The journal is not a tamper-proof audit log.
 
 ## License
 
